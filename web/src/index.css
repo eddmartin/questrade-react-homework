@@ -11,3 +11,13 @@ body {
 #root {
   min-height: 100vh;
 }
+
+.selected-card {
+  border: 1px solid #8976f5;
+}
+
+.disabled-card {
+  opacity: 0.5;
+  cursor: not-allowed;
+  color: #b9bfe0;
+}

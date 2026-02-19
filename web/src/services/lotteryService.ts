@@ -16,11 +16,21 @@ export const createLottery = async (lottery: Lottery) => {
   return response.json();
 };
 
-export const getLotteries = async () => {
+export const getLotteries = async (): Promise<Lottery[]> => {
   const response = await fetch(`${apiUrl}/lotteries`, {
     method: 'GET',
   });
   return response.json();
+};
+
+export const register = async (name: string, lotteryId: string) => {
+  await fetch(`${apiUrl}/register`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ name, lotteryId }),
+  });
 };
 
 export interface Lottery {
@@ -28,4 +38,6 @@ export interface Lottery {
   prize: string;
   type: 'simple';
   id?: string;
+  selected?: boolean;
+  status?: 'running' | 'finished';
 }

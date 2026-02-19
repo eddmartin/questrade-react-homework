@@ -1,81 +1,186 @@
-import { useState, useEffect } from 'react';
-import { Box, Fab, Typography, Container, Snackbar, Stack } from '@mui/material';
+import { useState, useEffect, type ChangeEvent } from 'react';
+import { Box, Fab, Typography, Container, Snackbar, Stack, TextField, InputAdornment } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import SearchIcon from '@mui/icons-material/Search';
 import { AddLotteryModal } from './components/AddLotteryModal';
 import type{ Lottery } from './services/lotteryService';
-import { getLotteries } from './services/lotteryService';
+import { getLotteries, register } from './services/lotteryService';
 import { LotteryCard } from './components/LotteryCard';
+import { RegisterModal } from './components/RegisterModal';
 
 function App() {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [isSnackbarOpen, setIsSnackbarOpen] = useState(false);
-  const handleOpenModal = () => setIsModalOpen(true);
+  const [isRegisterModalOpen, setIsRegisterModalOpen] = useState(false);
+  const [searchValue, setSearchValue] = useState('');
+
+  const [isLotteryCreatedSnackbarOpen, setIsLotteryCreatedSnackbarOpen] = useState(false);
+  const [isRegisterSuccessSnackbarOpen, setIsRegisterSuccessSnackbarOpen] = useState(false);
+
+  const handleAddLotteryClick = () => setIsModalOpen(true);
   const handleCloseModal = () => setIsModalOpen(false);
+
+  const handleRegisterClick = () => setIsRegisterModalOpen(true);
+  const handleCloseRegisterModal = () => setIsRegisterModalOpen(false);
 
   const [lotteries, setLotteries] = useState<Lottery[]>([]);
 
-  useEffect(() => {
-    loadLotteries();
-  }, []);
+  const filteredLotteries = lotteries.filter(lottery => lottery.name.toLowerCase().includes(searchValue.toLowerCase()));
 
-  const loadLotteries = async () => {
+  async function loadLotteries() {
     console.log('loading lotteries');
     
     const lotteries = await getLotteries();    
     setLotteries(lotteries);
-  };
+  }; 
+
+  useEffect(() => {
+    const asyncLoad = async () => await loadLotteries();
+
+    asyncLoad();
+  }, []);  
 
   const handleLotteryCreated = () => {
     console.log('lottery created');
 
-    setIsSnackbarOpen(true);
+    setIsLotteryCreatedSnackbarOpen(true);
     loadLotteries();
   };
 
-  const handleCloseSnackbar = () => {
-    setIsSnackbarOpen(false);
+  const handleCloseRegisterSuccessSnackbar = () => {
+    setIsRegisterSuccessSnackbarOpen(false);
   };
 
+  const handleCloseSnackbar = () => {
+    setIsLotteryCreatedSnackbarOpen(false);
+  };
+
+  const handleRegisterSubmit = async (name: string) => {
+    console.log('register submit', name);
+
+
+    for (const lottery of filteredLotteries) {
+      if (lottery.selected) {
+        await register(name, lottery.id!);
+      }
+    }
+
+    setIsRegisterModalOpen(false);
+    setIsRegisterSuccessSnackbarOpen(true);
+  };
+
+  const handleRegisterSuccess = () => {
+    console.log('register success');
+
+    setIsRegisterModalOpen(false);
+    setIsRegisterSuccessSnackbarOpen(true);
+  };
+
+  function handleSelect(id: string): void {
+
+    const updatedLotteries = filteredLotteries.map(
+      (lottery) => {        
+        if (lottery.status !== 'running') {
+          return { ...lottery, selected: false };
+        }
+
+        if (lottery.id === id) {
+          return { ...lottery, selected: !lottery.selected };
+        }
+        
+        return lottery;
+      });    
+
+    setLotteries(updatedLotteries);
+  }
+
+  function handleSearchChange(event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement, Element>): void {
+    setSearchValue(event.target.value);    
+  }
+  
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'grey.100', py: 4 }}>
+          
       <Container maxWidth="md">
         <Typography variant="h4" component="h1" sx={{ mb: 4 }}>
           BigCorp Lotteries
         </Typography>
 
-        { lotteries.length === 0 && (
-        <Typography color="text.secondary">
+        <Container sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', mb: 4 }}>
+          <TextField 
+            label="Search" 
+            placeholder="Search for a lottery"
+            onChange={handleSearchChange}
+            slotProps={{
+              input: {
+                endAdornment: 
+                  <InputAdornment position="end">
+                  <SearchIcon />
+                </InputAdornment>,
+              },
+            }}
+          /> 
+        </Container>
+
+        { filteredLotteries.length === 0 && searchValue.length == 0 && (
+        <Typography color="text.secondary" sx={{ width: '100%', textAlign: 'center' }}>
           No lotteries yet. Click the + button to add one!
         </Typography>
         )}
 
-        { lotteries.length > 0 && (
+        { filteredLotteries.length === 0 && searchValue.length > 0 && (
+          <Typography color="text.secondary" sx={{ width: '100%', textAlign: 'center' }}>
+            No search results for "{searchValue}".
+          </Typography>
+        )}
+
+        { filteredLotteries.length > 0 && (
           <Stack direction="row" flexWrap="wrap" gap={2}>
-            {lotteries.map((lottery) => (
+            {filteredLotteries.map((lottery) => (
               <Box key={lottery.id} sx={{ width: 250 }}>
-                <LotteryCard lottery={lottery} />
+                <LotteryCard lottery={lottery} isSelected={lottery.selected ?? false} onSelect={handleSelect} />
               </Box>
             ))}
           </Stack>
         )}
       </Container>
 
-      <Fab
-        color="primary"
-        aria-label="add lottery"
-        onClick={handleOpenModal}
-        sx={{
+      <Box sx={{ 
+          display: 'flex', 
+          justifyContent: 'space-between', 
+          gap: 2,
           position: 'fixed',
-          bottom: 24,
+          bottom: 24, 
           right: 24,
-        }}
-      >
-        <AddIcon />
-      </Fab>
+          }}> 
+        <Fab
+          color="secondary"
+          aria-label="register for lottery"
+          variant='extended'
+          disabled={!filteredLotteries.some((lottery) => lottery.selected)}
+          onClick={handleRegisterClick}
+        >
+          Register        
+        </Fab>      
+
+        <Fab
+          color="primary"
+          aria-label="add lottery"  
+          variant='extended'
+          onClick={handleAddLotteryClick}
+        >
+          <AddIcon />
+          Add Lottery
+        </Fab>
+      </Box>
+
 
       <AddLotteryModal open={isModalOpen} onClose={handleCloseModal} onLotteryCreated={handleLotteryCreated} />
 
-      <Snackbar open={isSnackbarOpen} autoHideDuration={3000} message="Lottery created successfully" onClose={handleCloseSnackbar} />
+      <RegisterModal open={isRegisterModalOpen} onClose={handleCloseRegisterModal} onRegisterSubmit={handleRegisterSubmit} onSuccess={handleRegisterSuccess} />
+
+      <Snackbar open={isLotteryCreatedSnackbarOpen} autoHideDuration={3000} message="Lottery created successfully" onClose={handleCloseSnackbar} />
+
+      <Snackbar open={isRegisterSuccessSnackbarOpen} autoHideDuration={3000} message="Register successful" onClose={handleCloseRegisterSuccessSnackbar} />
     </Box>
   );
 }
